@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>State Encrypted</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      background: #f5f7fa;
+      color: #333;
+      padding: 40px;
+    }
+
+    h1 {
+      text-align: center;
+      font-weight: 700;
+      font-size: 2.2rem;
+      margin-bottom: 30px;
+      background: linear-gradient(90deg, #4b6cb7, #182848);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .page {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 25px;
+    }
+
+    label {
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    /* Key input wrapper */
+    .key-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      font-size: 1rem;
+      transition: 0.2s;
+    }
+
+    /* Extra right padding for key button */
+    #key-input {
+      padding-right: 120px;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #4b6cb7;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(75,108,183,0.15);
+    }
+
+    /* Generate button inside input */
+    .gen-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: white;
+      background: linear-gradient(90deg, #4b6cb7, #182848);
+    }
+
+    .gen-btn:hover {
+      opacity: 0.9;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 14px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      color: white;
+      background: linear-gradient(90deg, #4b6cb7, #182848);
+      transition: 0.2s;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .output {
+      background: #eef1f6;
+      padding: 20px;
+      border-radius: 10px;
+      font-family: monospace;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      min-height: 120px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>State Encrypted</h1>
+
+  <div class="page">
+
+    <div>
+      <label for="key-input">Key</label>
+      <div class="key-wrapper">
+        <input type="text" id="key-input" placeholder="Enter or generate a key">
+        <button class="gen-btn" id="gen-key">Generate</button>
+      </div>
+    </div>
+
+    <div>
+      <label for="message-input">Message</label>
+      <textarea id="message-input" placeholder="Enter your message here..."></textarea>
+    </div>
+
+    <div class="buttons">
+      <button id="save-btn">Encrypt & Save</button>
+      <button id="get-btn">Get Message</button>
+    </div>
+
+    <div>
+      <label>Output</label>
+      <div class="output" id="output"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const BACKEND_URL = "https://faizu4-state-encryption.hf.space"
+    const keyInput = document.getElementById("key-input");
+    const messageInput = document.getElementById("message-input");
+    const output = document.getElementById("output");
+
+    const saveBtn = document.getElementById("save-btn");
+    const getBtn = document.getElementById("get-btn");
+    const genBtn = document.getElementById("gen-key");
+
+    // Secure random key generator
+    function generateKey(length = 32) {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      const array = new Uint8Array(length);
+      crypto.getRandomValues(array);
+      return Array.from(array, x => chars[x % chars.length]).join("");
+    }
+
+    genBtn.addEventListener("click", () => {
+      keyInput.value = generateKey();
+      output.textContent = "🔑 Key generated.";
+    });
+
+    saveBtn.addEventListener("click", async () => {
+      const key = keyInput.value.trim();
+      const message = messageInput.value.trim();
+
+      if (!key || !message) {
+        output.textContent = "❌ Key and message are required.";
+        return;
+      }
+
+      try {
+        const res = await fetch(`${BACKEND_URL}/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, message })
+        });
+
+        const data = await res.json();
+        output.textContent = data.message || "✅ Message saved.";
+      } catch (err) {
+        output.textContent = "❌ Error: " + err.message;
+      }
+    });
+
+    getBtn.addEventListener("click", async () => {
+      const key = keyInput.value.trim();
+
+      if (!key) {
+        output.textContent = "❌ Key is required.";
+        return;
+      }
+
+      try {
+        const res = await fetch(`${BACKEND_URL}/get?key=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        output.textContent = data.message || "❌ No message found.";
+      } catch (err) {
+        output.textContent = "❌ Error: " + err.message;
+      }
+    });
+  </script>
+
+</body>
+</html>
